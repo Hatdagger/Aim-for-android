@@ -1,0 +1,54 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Every GitHub build gets a higher version number, so new builds install over old ones.
+def buildNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int
+
+android {
+    namespace 'com.hatdagger.aimserver'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.hatdagger.aimserver'
+        minSdk 21   // Android 5.0 and up (the Go server needs it)
+        targetSdk 34
+        versionCode buildNumber
+        versionName "1.${buildNumber}"
+    }
+
+    signingConfigs {
+        // A fixed key kept in the repo, so every build installs over the last one.
+        fixed {
+            storeFile rootProject.file('aimserver.keystore')
+            storePassword 'aimserver'
+            keyAlias 'aimserver'
+            keyPassword 'aimserver'
+        }
+    }
+
+    buildTypes {
+        debug { signingConfig signingConfigs.fixed }
+        release { signingConfig signingConfigs.fixed }
+    }
+
+    packagingOptions {
+        jniLibs {
+            // The server programs are shipped as lib*.so so Android unpacks them
+            // into the app's native library folder, the one place an app may run
+            // its own programs from on Android 10 and later.
+            useLegacyPackaging true
+            keepDebugSymbols += ['**/libaimserver.so', '**/liboscar.so']
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}

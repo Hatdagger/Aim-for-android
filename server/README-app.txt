@@ -6,6 +6,9 @@ Runs your own AIM server for the AIM for Android / Windows / Linux app.
 START
   Windows: double-click aim-server.exe
   Linux / Steam Deck (Desktop Mode): double-click aim-server (or run ./aim-server)
+  Android phone: install aim-server-android.apk, open AIM Server, tap Start server.
+    Keep the phone plugged in and on Wi-Fi. "Move my server from the laptop" brings
+    your accounts over from a zip of the laptop's "AIM Server Data" folder.
 
 The control panel opens in your web browser (http://127.0.0.1:8190).
 Press Start. To open the panel again later, run aim-server again.
