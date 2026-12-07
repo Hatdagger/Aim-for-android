@@ -88,7 +88,7 @@ jobs:
           path: dist/*
 
       - name: Publish "server-latest" release
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
@@ -170,7 +170,7 @@ jobs:
           path: dist/aim-server-android.apk
 
       - name: Add to "server-latest" release
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
