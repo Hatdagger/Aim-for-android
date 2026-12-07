@@ -9,6 +9,17 @@ Download: the **server-latest** release — `aim-server-windows.zip` or
 `aim-server-linux.tar.gz` (Steam Deck: Desktop Mode). Both include Open OSCAR
 Server v0.25.0. See `README-app.txt` for the owner's quick start.
 
+**Android phone:** `aim-server-android.apk` in the same release runs the same
+server on a spare phone (Android 5.0+, ARM), so a laptop doesn't have to stay on.
+It's a foreground service that keeps the CPU and Wi-Fi awake, restarts the
+server if it stops, can start when the phone turns on, and shows the same
+control panel inside the app. "Move my server from the laptop" imports a zip of
+the laptop's `AIM Server Data` folder (accounts, invites, settings and the
+certificate, so invite links and clients keep working). Code: `android/`
+(plain Java, no libraries). CI builds both programs with the NDK for
+`arm64-v8a` and `armeabi-v7a` and ships them as `libaimserver.so` /
+`liboscar.so`, so Android unpacks them where an app may run them.
+
 ## How it fits together
 ```
 internet / home Wi-Fi ──► TCP 5190 (this app's router)

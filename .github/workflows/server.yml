@@ -98,6 +98,7 @@ jobs:
           Automatic build of the AIM Server app (a separate app from the AIM client).
           - Windows: aim-server-windows.zip — unzip, open the "AIM Server" folder, run aim-server.exe
           - Linux / Steam Deck: aim-server-linux.tar.gz — extract, run aim-server/aim-server
+          - Android phone (5.0 and up): aim-server-android.apk — install, open AIM Server, tap Start server
           The control panel opens in your web browser. Includes Open OSCAR Server (MIT licence) by mk6i.
           NOTES
           gh release delete server-latest -R "$REPO" --cleanup-tag -y || true
@@ -108,6 +109,73 @@ jobs:
               gh release create server-latest dist/* -R "$REPO" --target "$GITHUB_SHA" \
                 --prerelease --title "AIM Server app (latest build)" --notes-file notes.md && exit 0
             fi
+            echo "upload failed, retrying in 15s"; sleep 15
+          done
+          exit 1
+
+  android:
+    # The same server packed into an Android app, for running it on a spare phone.
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'
+          cache: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build the servers for Android phones (64-bit and 32-bit ARM)
+        run: |
+          set -e
+          NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          TC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          test -x "$TC/aarch64-linux-android21-clang"
+          git clone -q --depth 1 --branch "$OOS_TAG" https://github.com/mk6i/open-oscar-server "$RUNNER_TEMP/oos-src"
+          V="build-$(date -u +%Y%m%d)-${GITHUB_SHA::7}"
+          JNI="$GITHUB_WORKSPACE/server/android/app/src/main/jniLibs"
+          build() { # abi goarch goarm cc
+            mkdir -p "$JNI/$1"
+            export CGO_ENABLED=1 GOOS=android GOARCH=$2 GOARM=$3 CC="$TC/$4"
+            (cd server && go build -trimpath -ldflags "-s -w -X main.version=$V" -o "$JNI/$1/libaimserver.so" .)
+            (cd "$RUNNER_TEMP/oos-src" && go build -trimpath -ldflags "-s -w" -o "$JNI/$1/liboscar.so" ./cmd/server)
+          }
+          build arm64-v8a arm64 "" aarch64-linux-android21-clang
+          build armeabi-v7a arm 7 armv7a-linux-androideabi21-clang
+          mkdir -p server/android/app/src/main/assets
+          cp "$RUNNER_TEMP/oos-src/LICENSE" server/android/app/src/main/assets/LICENSE-open-oscar-server.txt
+          ls -la "$JNI"/*
+          file "$JNI"/*/*.so
+
+      - name: Build APK
+        working-directory: server/android
+        run: gradle --no-daemon :app:assembleRelease
+
+      - name: Package
+        run: |
+          set -e
+          mkdir -p dist
+          cp server/android/app/build/outputs/apk/release/app-release.apk dist/aim-server-android.apk
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aim-server-android
+          path: dist/aim-server-android.apk
+
+      - name: Add to "server-latest" release
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in 1 2 3 4; do
+            gh release upload server-latest dist/aim-server-android.apk -R "${{ github.repository }}" --clobber && exit 0
             echo "upload failed, retrying in 15s"; sleep 15
           done
           exit 1
