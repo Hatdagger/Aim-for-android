@@ -9,6 +9,7 @@ import '../oscar/bytes.dart';
 import '../oscar/client.dart';
 import 'color_picker.dart';
 import 'keyboard_picker.dart';
+import 'message_actions.dart';
 import 'profile_screen.dart';
 import 'retro.dart';
 import 'retro_text_field.dart';
@@ -73,12 +74,13 @@ class _RoomPaneState extends State<RoomPane> {
     _scrollToEnd();
   }
 
-  void _scrollToEnd() {
+  /// The list is drawn upside down (newest at offset 0), so the end is 0.
+  void _scrollToEnd({bool onlyIfNear = false}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) {
-        _scroll.animateTo(_scroll.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 150), curve: Curves.easeOut);
-      }
+      if (!_scroll.hasClients) return;
+      final off = _scroll.position.pixels;
+      if (off == 0 || (onlyIfNear && off > 120)) return;
+      _scroll.animateTo(0, duration: const Duration(milliseconds: 150), curve: Curves.easeOut);
     });
   }
 
@@ -96,7 +98,7 @@ class _RoomPaneState extends State<RoomPane> {
     final lines = room.lines;
     if (lines.length != _lastCount) {
       _lastCount = lines.length;
-      _scrollToEnd();
+      _scrollToEnd(onlyIfNear: true);
     }
     final members = room.members;
     return RetroWindow(
@@ -122,10 +124,12 @@ class _RoomPaneState extends State<RoomPane> {
             ChatWallpaper(spec: context.watch<AppSettings>().wallpaperFor(room.settingsKey)),
             ListView.builder(
               controller: _scroll,
+              reverse: true, // newest at the bottom; never jumps to the top
               padding: const EdgeInsets.all(6),
               itemCount: lines.length,
-              itemBuilder: (ctx, i) => _line(lines[i]),
+              itemBuilder: (ctx, i) => _line(lines[lines.length - 1 - i]),
             ),
+            JumpToNewest(scroll: _scroll),
           ]),
         );
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -351,7 +355,10 @@ class _RoomPaneState extends State<RoomPane> {
         mine ? (dark ? const Color(0xFFFF8A8A) : Retro.myName) : (dark ? const Color(0xFF9DBBFF) : Retro.theirName);
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
+      child: MessageMenuTarget(
+        line: l,
+        conversation: () => _app.rooms[widget.roomKey]?.lines ?? const [],
+        child: Container(
         constraints: const BoxConstraints(maxWidth: 520),
         margin: const EdgeInsets.symmetric(vertical: 3, horizontal: 6),
         padding: const EdgeInsets.fromLTRB(8, 5, 8, 6),
@@ -359,8 +366,9 @@ class _RoomPaneState extends State<RoomPane> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Text('${l.from}  $time', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: nameColor)),
           const SizedBox(height: 2),
-          SelectableText(l.text, style: TextStyle(fontSize: 15, color: fg)),
+          Text(l.text, style: TextStyle(fontSize: 15, color: fg)),
         ]),
+      ),
       ),
     );
   }

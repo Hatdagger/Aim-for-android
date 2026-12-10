@@ -21,6 +21,7 @@ import 'color_picker.dart';
 import 'retro_text_field.dart';
 import 't9_phone.dart';
 import 'keyboard_picker.dart';
+import 'message_actions.dart';
 import 'wallpaper.dart';
 
 /// One conversation, laid out like a texting app inside a classic IM window.
@@ -108,12 +109,16 @@ class _ChatPaneState extends State<ChatPane> {
     _scrollToEnd();
   }
 
-  void _scrollToEnd() {
+  /// The message list is drawn upside down (newest at offset 0), so "the end"
+  /// is always 0 and never depends on Flutter's guess of the list's height.
+  /// [onlyIfNear]: new incoming messages don't pull you down while you're
+  /// reading further back.
+  void _scrollToEnd({bool onlyIfNear = false}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) {
-        _scroll.animateTo(_scroll.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 150), curve: Curves.easeOut);
-      }
+      if (!_scroll.hasClients) return;
+      final off = _scroll.position.pixels;
+      if (off == 0 || (onlyIfNear && off > 120)) return;
+      _scroll.animateTo(0, duration: const Duration(milliseconds: 150), curve: Curves.easeOut);
     });
   }
 
@@ -133,8 +138,9 @@ class _ChatPaneState extends State<ChatPane> {
     final lines = conv.lines;
     if (lines.length != _lastCount) {
       _lastCount = lines.length;
-      _scrollToEnd();
+      _scrollToEnd(onlyIfNear: true);
     }
+    final typing = conv.typing == 2;
     return RetroWindow(
       title: '${conv.displayName} - Instant Message',
       onClose: widget.onClose,
@@ -208,10 +214,13 @@ class _ChatPaneState extends State<ChatPane> {
                 ChatWallpaper(spec: context.watch<AppSettings>().wallpaperFor(widget.screenName)),
                 ListView.builder(
                 controller: _scroll,
+                // Newest at the bottom, and the list starts there: opening a
+                // chat, new messages and rebuilds never send it back to the top.
+                reverse: true,
                 padding: const EdgeInsets.all(6),
-                itemCount: lines.length + (conv.typing == 2 ? 1 : 0),
+                itemCount: lines.length + (typing ? 1 : 0),
                 itemBuilder: (ctx, i) {
-                  if (i == lines.length) {
+                  if (typing && i == 0) {
                     return Align(
                       alignment: Alignment.centerLeft,
                       child: Container(
@@ -223,9 +232,10 @@ class _ChatPaneState extends State<ChatPane> {
                       ),
                     );
                   }
-                  return _bubble(app, lines[i]);
+                  return _bubble(app, lines[lines.length - 1 - (typing ? i - 1 : i)]);
                 },
               ),
+                JumpToNewest(scroll: _scroll),
               ]),
             ),
           ),
@@ -556,7 +566,7 @@ class _ChatPaneState extends State<ChatPane> {
           style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: nameColor),
         ),
         const SizedBox(height: 2),
-        if (l.text.isNotEmpty) SelectableText(l.text, style: TextStyle(fontSize: 15, color: fg)),
+        if (l.text.isNotEmpty) Text(l.text, style: TextStyle(fontSize: 15, color: fg)),
         if (l.images.isNotEmpty) _picturesOf(l, l.mine ? 'me' : l.from),
         if (l.files.isNotEmpty)
           ChatFiles(
@@ -567,7 +577,14 @@ class _ChatPaneState extends State<ChatPane> {
         if (pending != null) _pendingRow(app, pending),
       ]),
     );
-    return Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft, child: bubble);
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: MessageMenuTarget(
+        line: l,
+        conversation: () => _app.conversationFor(widget.screenName).lines,
+        child: bubble,
+      ),
+    );
   }
 
   Widget _pendingRow(AppState app, OutgoingMessage m) {
