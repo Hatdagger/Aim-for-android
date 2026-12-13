@@ -98,6 +98,13 @@ class DirectConnect {
   Duration inviteTimeout;
   Duration reverseTimeout;
 
+  /// How often an idle connection says something, so routers and phone
+  /// networks don't silently drop it.
+  Duration keepAlive;
+
+  /// A picture that stops arriving for this long closes the connection.
+  Duration stallTimeout;
+
   /// Tests: pretend this device can't be reached (advertise a closed port).
   bool debugUnreachable = false;
 
@@ -108,6 +115,8 @@ class DirectConnect {
     this.useUpnp = true,
     this.inviteTimeout = const Duration(minutes: 2),
     this.reverseTimeout = const Duration(seconds: 40),
+    this.keepAlive = const Duration(seconds: 40),
+    this.stallTimeout = const Duration(seconds: 60),
   });
 
   final Map<String, DirectLink> links = {};
@@ -231,12 +240,13 @@ class DirectConnect {
     }
   }
 
-  /// Sends over the open connection. Throws if it isn't open.
-  Future<void> send(String sn, String text, {List<OdcImage> images = const []}) async {
+  /// Sends over the open connection. Throws if it isn't open, or if the
+  /// bytes couldn't get out in time (the connection is closed then).
+  Future<void> send(String sn, String text, {List<OdcImage> images = const [], Duration? timeout}) async {
     final link = linkFor(sn);
     final c = link?.conn;
     if (link == null || c == null || !link.isOpen) throw const SocketException('Direct Connect is not open');
-    await c.sendMessage(text, images: images);
+    await c.sendMessage(text, images: images, timeout: timeout);
   }
 
   void sendTyping(String sn, int state) {
@@ -361,6 +371,7 @@ class DirectConnect {
   void _connected(DirectLink link, OdcConnection conn, OdcFrame? first) {
     link.conn = conn;
     _set(link, DirectState.connected);
+    conn.startKeepAlive(every: keepAlive, stall: stallTimeout);
     conn.onProgress = (got, total) {
       if (total > 64 * 1024) _emit(DirectProgress(link.peer, got, total));
     };

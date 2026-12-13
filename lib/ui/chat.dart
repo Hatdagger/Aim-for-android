@@ -498,7 +498,7 @@ class _ChatPaneState extends State<ChatPane> {
     try {
       await _app.sendPicture(widget.screenName, bytes);
     } catch (e) {
-      if (mounted) showRetroMessage(context, 'Send Picture', 'Direct Connect is not open.');
+      if (mounted) showRetroMessage(context, 'Send Picture', 'Could not send the picture. Sign on and try again.');
     }
     _scrollToEnd();
   }

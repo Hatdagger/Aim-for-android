@@ -234,7 +234,16 @@ Future<List<int>?> pickPicture(BuildContext context) async {
     if (s == null) return null;
     source = s;
   }
-  final f = await ImagePicker().pickImage(source: source, maxWidth: 1600, maxHeight: 1600, imageQuality: 85);
-  if (f == null) return null;
-  return f.readAsBytes();
+  try {
+    final f = await ImagePicker().pickImage(source: source, maxWidth: 1600, maxHeight: 1600, imageQuality: 85);
+    if (f == null) return null;
+    return await f.readAsBytes();
+  } catch (_) {
+    // No camera, permission refused, or the gallery app gave up.
+    if (context.mounted) {
+      showRetroMessage(context, 'Send Picture',
+          source == ImageSource.camera ? 'Could not open the camera.' : 'Could not open that picture.');
+    }
+    return null;
+  }
 }

@@ -605,26 +605,44 @@ class AppState extends ChangeNotifier {
   Future<void> directDecline(String sn) async => client?.direct.decline(sn);
   Future<void> directClose(String sn) async => client?.direct.close(sn);
 
-  /// Sends a picture over the open Direct Connect. [bytes] is already sized
-  /// for sending (see pictures.dart).
+  /// Sends a picture. [bytes] is already sized for sending (see pictures.dart).
+  ///
+  /// It goes over the open Direct Connect when there is one. If there isn't
+  /// (it often closes while a picture is being chosen or taken), or the
+  /// connection dies on the way, the picture goes as a Send File instead:
+  /// that finds paths Direct Connect can't (IPv6, hole punching over mobile
+  /// data), and the buddy sees it in the chat once they accept it. [text]
+  /// only goes with a Direct Connect picture.
   Future<void> sendPicture(String to, Uint8List bytes, {String text = ''}) async {
     final c = client;
-    if (c == null || !c.direct.isOpen(to)) throw Exception('Direct Connect is not open');
+    if (c == null) throw Exception('Not signed on');
     final path = await history.savePicture(c.screenName, bytes);
-    final conv = conversationFor(to);
-    final line = ChatLine(myScreenName, text, DateTime.now(),
-        mine: true, fg: settings.myTextColor, bg: settings.myBackColor, images: [path]);
-    conv.lines.add(line);
-    notifyListeners();
     final ext = pictureExtension(bytes);
-    try {
-      await c.direct.send(to, text, images: [OdcImage(1, bytes, name: 'picture$ext')]);
-      _persist(conv, line);
-      sounds.play(SoundEvent.imSent);
-    } catch (_) {
-      conv.lines.remove(line);
-      _note(to, 'Picture not sent: Direct Connect closed.');
+    final conv = conversationFor(to);
+    if (c.direct.isOpen(to)) {
+      final line = ChatLine(myScreenName, text, DateTime.now(),
+          mine: true, fg: settings.myTextColor, bg: settings.myBackColor, images: [path]);
+      conv.lines.add(line);
+      notifyListeners();
+      try {
+        await c.direct.send(to, text, images: [OdcImage(1, bytes, name: 'picture$ext')]);
+        _persist(conv, line);
+        sounds.play(SoundEvent.imSent);
+        notifyListeners();
+        return;
+      } catch (_) {
+        conv.lines.remove(line);
+        _note(to, 'Direct Connect dropped. Sending the picture as a file instead.');
+      }
     }
+    if (link != LinkState.online) {
+      _note(to, 'Picture not sent: you are not connected.');
+      notifyListeners();
+      return;
+    }
+    final f = c.files.offer(to, [(path, 'picture$ext')]);
+    notifyListeners();
+    await f;
     notifyListeners();
   }
 
