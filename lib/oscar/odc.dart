@@ -274,6 +274,13 @@ class OdcConnection {
   bool _closed = false;
   StreamSubscription<Uint8List>? _sub;
 
+  /// When bytes last came in, and last went out (for the keep-alive and
+  /// for noticing a picture that stopped arriving).
+  DateTime _lastIn = DateTime.now();
+  DateTime _lastOut = DateTime.now();
+  int _typing = 0;
+  Timer? _keepAlive;
+
   /// Frames that arrived before anyone listened (the first frame is read
   /// while the link is still being checked).
   final List<OdcFrame> _early = [];
@@ -284,6 +291,7 @@ class OdcConnection {
       _socket.setOption(SocketOption.tcpNoDelay, true);
     } catch (_) {}
     _sub = _socket.listen((chunk) {
+      _lastIn = DateTime.now();
       try {
         for (final f in _parser.add(chunk)) {
           if (_listening) {
@@ -350,6 +358,7 @@ class OdcConnection {
       if (_closed) throw const SocketException('Direct IM link closed');
       _socket.add(bytes);
       await _socket.flush();
+      _lastOut = DateTime.now();
     });
     _tail = sent.catchError((Object _) {});
     return sent;
@@ -357,19 +366,66 @@ class OdcConnection {
 
   Future<void> sendCookie() => _send(OdcFrame(cookie: cookie, flags: OdcFrame.flagCookie, screenName: myName));
 
+  /// How long sending [bytes] may take before the link is treated as dead:
+  /// 20 seconds, plus time for the bytes at a slow 16 KB/s (a weak mobile
+  /// signal). A 1.5 MB picture gets about two minutes.
+  static Duration sendTimeoutFor(int bytes) => Duration(seconds: 20 + bytes ~/ (16 * 1024));
+
   /// Sends text and pictures; completes when the bytes have left this device.
-  Future<void> sendMessage(String text, {List<OdcImage> images = const [], bool autoResponse = false}) async {
+  /// If they can't leave in time (the link died without saying so, which is
+  /// common on phones), the link is closed and this throws, so the caller
+  /// can try another way.
+  Future<void> sendMessage(String text,
+      {List<OdcImage> images = const [], bool autoResponse = false, Duration? timeout}) async {
     final (enc, payload) = encodeOdcMessage(text, images: images);
-    await _send(OdcFrame(
+    final sent = _send(OdcFrame(
       cookie: cookie,
       encoding: enc,
       flags: autoResponse ? OdcFrame.flagAutoReply : 0,
       screenName: myName,
       payload: payload,
     ));
+    try {
+      await sent.timeout(timeout ?? sendTimeoutFor(payload.length));
+    } on TimeoutException {
+      _finish('send timed out');
+      rethrow;
+    }
+  }
+
+  /// Keeps an idle link alive and notices when it has died.
+  ///
+  /// Phone networks and home routers forget quiet connections after a few
+  /// minutes, and nothing tells either side: the next picture then vanishes.
+  /// So every [every] with nothing sent, the current typing state goes out
+  /// again (a tiny frame every AIM client understands). And if a picture
+  /// starts arriving and then nothing more comes for [stall], the link is
+  /// closed rather than showing "Receiving a picture…" forever.
+  void startKeepAlive({Duration every = const Duration(seconds: 40), Duration stall = const Duration(seconds: 60)}) {
+    _keepAlive?.cancel();
+    if (_closed) return;
+    final tick = every < stall ? every : stall;
+    _keepAlive = Timer.periodic(Duration(milliseconds: max(250, tick.inMilliseconds ~/ 2)), (_) {
+      if (_closed) return;
+      final now = DateTime.now();
+      if (_parser.expectedPayload > 0 && now.difference(_lastIn) > stall) {
+        _finish('picture stopped arriving');
+        return;
+      }
+      if (now.difference(_lastOut) >= every) {
+        _lastOut = now;
+        _sendTypingFrame(_typing);
+      }
+    });
   }
 
   void sendTyping(int state) {
+    if (_closed) return;
+    _typing = state;
+    _sendTypingFrame(state);
+  }
+
+  void _sendTypingFrame(int state) {
     if (_closed) return;
     final f = OdcFrame.flagTypingEvent |
         (state == 2 ? OdcFrame.flagTyping : (state == 1 ? OdcFrame.flagTyped : 0));
@@ -379,6 +435,8 @@ class OdcConnection {
   void _finish(String reason) {
     if (_closed) return;
     _closed = true;
+    _keepAlive?.cancel();
+    _keepAlive = null;
     _sub?.cancel();
     try {
       _socket.destroy();
