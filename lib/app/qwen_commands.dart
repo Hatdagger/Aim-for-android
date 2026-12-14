@@ -61,6 +61,13 @@ bool looksLikeQwenReply(String text) {
   return _signatures.any((r) => r.hasMatch(t));
 }
 
+/// The Qwen bridge's buddy profile ("Qwen: a local AI buddy running on my PC.
+/// ... Type /help for commands."), so Qwen buddies with any screen name are found.
+bool looksLikeQwenProfile(String text) {
+  final t = text.toLowerCase();
+  return t.contains('local ai buddy') || (t.contains('qwen') && t.contains('/help'));
+}
+
 /// Screen names that are Qwen unless you say otherwise (Qwen, QwenUnfiltered...).
 bool qwenByName(String screenName) => screenName.toLowerCase().replaceAll(' ', '').contains('qwen');
 

@@ -880,6 +880,25 @@ class AppState extends ChangeNotifier {
     openChat = sn == null ? null : normalizeSn(sn);
     if (sn != null) conversationFor(sn).unread = 0;
     notifyListeners();
+    if (sn != null) unawaited(_checkQwenProfile(sn));
+  }
+
+  final _qwenChecked = <String>{};
+
+  /// Opening an IM window with a buddy we haven't sorted out yet reads their
+  /// profile once: the Qwen bridge says "local AI buddy ... /help", so its
+  /// buddies get the Qwen button whatever their screen name is.
+  Future<void> _checkQwenProfile(String sn) async {
+    final key = normalizeSn(sn);
+    if (settings.qwenMenuFor(sn) != null || qwenByName(sn) || !_qwenChecked.add(key)) return;
+    try {
+      final p = await profileOf(sn);
+      if (settings.qwenMenuFor(sn) == null && looksLikeQwenProfile(htmlToText(p.profileHtml ?? ''))) {
+        settings.setQwenMenuFor(sn, true);
+      }
+    } catch (_) {
+      _qwenChecked.remove(key);   // not signed on yet: try again next time
+    }
   }
 
   void closeConversation(String key) {
