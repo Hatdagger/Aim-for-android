@@ -302,6 +302,12 @@ class AppSettings extends ChangeNotifier {
   void setWallpaperFor(String sn, String? v) =>
       v == null ? _remove('wall:${normalizeSn(sn)}') : _set('wall:${normalizeSn(sn)}', v);
 
+  /// Show the Qwen menu in this buddy's IM window: true / false, or null to
+  /// decide by itself (screen name has "qwen" in it, or it talks like the bridge).
+  bool? qwenMenuFor(String sn) => _p.getBool('qwen:${normalizeSn(sn)}');
+  void setQwenMenuFor(String sn, bool? v) =>
+      v == null ? _remove('qwen:${normalizeSn(sn)}') : _set('qwen:${normalizeSn(sn)}', v);
+
   /// Minutes in the background before the automatic away message goes up.
   int get autoAwayMinutes => _p.getInt('autoAwayMin') ?? 10;
   set autoAwayMinutes(int v) => _set('autoAwayMin', v);

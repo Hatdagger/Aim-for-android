@@ -16,6 +16,7 @@ import '../oscar/client.dart';
 import 'direct_connect_ui.dart';
 import 'file_transfer_ui.dart';
 import 'profile_screen.dart';
+import 'qwen_menu.dart';
 import 'retro.dart';
 import 'color_picker.dart';
 import 'retro_text_field.dart';
@@ -125,6 +126,7 @@ class _ChatPaneState extends State<ChatPane> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    context.watch<AppSettings>();   // the Qwen button follows its setting
     final conv = app.conversationFor(widget.screenName);
     final key = normalizeSn(widget.screenName);
     final online = app.isBuddyOnline(widget.screenName);
@@ -329,6 +331,8 @@ class _ChatPaneState extends State<ChatPane> {
       icon(blocked ? Icons.lock_open : Icons.block, blocked ? 'Unblock' : 'Block',
           signedOn ? () => _block(name, !blocked) : null),
       icon(Icons.person_add_alt_1, 'Add Buddy', signedOn && !buddy ? () => _addBuddy(name) : null),
+      if (app.isQwenBuddy(widget.screenName))
+        icon(Icons.smart_toy_outlined, 'Qwen commands', _openQwenMenu),
       icon(Icons.attach_file, 'Send File', signedOn ? _sendFiles : null),
       icon(Icons.info_outline, 'Get Info', () => Navigator.of(context)
           .push(MaterialPageRoute(builder: (_) => ProfileScreen(screenName: widget.screenName)))),
@@ -348,6 +352,7 @@ class _ChatPaneState extends State<ChatPane> {
       _barButton(blocked ? Icons.lock_open : Icons.block, blocked ? 'Unblock' : 'Block',
           signedOn ? () => _block(name, !blocked) : null),
       _barButton(Icons.person_add_alt_1, 'Add Buddy', signedOn && !buddy ? () => _addBuddy(name) : null),
+      if (app.isQwenBuddy(widget.screenName)) _barButton(Icons.smart_toy_outlined, 'Qwen', _openQwenMenu),
       _barButton(Icons.attach_file, 'Send File', signedOn ? _sendFiles : null),
       _barButton(Icons.info_outline, 'Get Info', () => Navigator.of(context)
           .push(MaterialPageRoute(builder: (_) => ProfileScreen(screenName: widget.screenName)))),
@@ -399,6 +404,12 @@ class _ChatPaneState extends State<ChatPane> {
           child: Icon(icon, size: 15),
         ),
       );
+
+  /// Qwen's commands as buttons and pickers (only for Qwen buddies).
+  Future<void> _openQwenMenu() async {
+    await QwenMenu.of(context, _app, widget.screenName).open();
+    _scrollToEnd();
+  }
 
   Future<void> _pickWallpaper() async {
     final s = context.read<AppSettings>();
