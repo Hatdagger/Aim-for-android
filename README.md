@@ -26,6 +26,11 @@ An old-school AIM client with modern behaviour, for servers running
 - Home screen mode (Android, Prefs > Home Screen): turns a cheap phone into an AIM-only phone.
   The Home key and turning the phone on open AIM; leaving it or opening Android's settings needs
   a PIN you choose. Wi-Fi can still be joined from inside AIM.
+- Qwen commands: in an IM window with a Qwen AI buddy (the Qwen AIM bridge from Qwen Launcher),
+  a Qwen button opens every bridge command as buttons and pickers: switch, rename, move and
+  delete chats, folders and folder notes, pick the model, stop or redo a reply, pictures, file
+  transfers, memory and updates. It shows for buddies with "qwen" in their name or that answer
+  like the bridge; Get Info has a checkbox to turn it on or off for any buddy.
 - Invite links: "Get a Screen Name" with an invite from a friend.
 - Optional chat history (off by default, cleared when you sign off).
 

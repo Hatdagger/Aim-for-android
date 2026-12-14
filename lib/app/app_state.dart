@@ -21,6 +21,7 @@ import 'history.dart';
 import 'icons.dart';
 import 'input_mode.dart';
 import 'platform_bridge.dart';
+import 'qwen_commands.dart';
 import 'settings.dart';
 import 'sounds.dart';
 import 'webrtc_punch.dart';
@@ -351,7 +352,20 @@ class AppState extends ChangeNotifier {
     conv.lines.add(line);
     _persist(conv, line);
     _alert(conv, first: first);
+    if (!line.system && settings.qwenMenuFor(from) == null && looksLikeQwenReply(line.text)) {
+      settings.setQwenMenuFor(from, true);
+    }
+    _incomingLines.add((conv.key, line));
   }
+
+  final _incomingLines = StreamController<(String, ChatLine)>.broadcast();
+
+  /// Every message a buddy sends, as (normalized screen name, line). The Qwen
+  /// menu listens here for the bridge's answers to the commands it sends.
+  Stream<(String, ChatLine)> get incomingLines => _incomingLines.stream;
+
+  /// Show the Qwen command menu in this buddy's IM window.
+  bool isQwenBuddy(String sn) => settings.qwenMenuFor(sn) ?? qwenByName(sn);
 
   void _alert(Conversation conv, {bool first = false}) {
     final viewing = foreground && openChat == conv.key;

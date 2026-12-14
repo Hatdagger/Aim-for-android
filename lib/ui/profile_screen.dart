@@ -164,6 +164,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: SelectableText(profile.isEmpty ? '(No profile)' : profile),
       ),
       const SizedBox(height: 8),
+      RetroCheckbox(
+        value: app.isQwenBuddy(widget.screenName),
+        label: 'This buddy is Qwen (show the Qwen commands button in our IM window)',
+        onChanged: (v) {
+          app.settings.setQwenMenuFor(widget.screenName, v);
+          setState(() {});
+        },
+      ),
+      const SizedBox(height: 8),
       Align(
         alignment: Alignment.centerRight,
         child: RetroButton(autofocus: true, onPressed: () => Navigator.of(context).pop(), child: const Text('Close')),
