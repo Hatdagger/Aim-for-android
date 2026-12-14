@@ -105,6 +105,10 @@ void main() {
       expect(looksLikeQwenReply(said('model')), isTrue);
       expect(looksLikeQwenReply('Folders:\nnot really'), isFalse);
       expect(looksLikeQwenReply('hey whats up'), isFalse);
+      // The bridge's own profiles (qwen_aim/config.py DEFAULT_PROFILE and CHAT_PROFILE).
+      expect(looksLikeQwenProfile(htmlToText('Qwen: a local AI buddy running on my PC.<BR>IM me anything. Type /help for commands.')), isTrue);
+      expect(looksLikeQwenProfile(htmlToText('QwenUnfiltered: an uncensored local AI buddy running on my PC.<BR>Type /help for commands.')), isTrue);
+      expect(looksLikeQwenProfile('I like trucks and skating'), isFalse);
     });
   });
 
