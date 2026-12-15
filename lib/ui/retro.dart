@@ -368,6 +368,17 @@ class RetroCheckbox extends StatelessWidget {
   }
 }
 
+/// Scrolling without Android's stretch/glow at the ends, like Windows 9x.
+/// The stretch is drawn with a GPU shader over the whole list; after leaving
+/// and coming back to the app it could stay stuck over the chat as a gray
+/// film that hid the messages.
+class RetroScrollBehavior extends MaterialScrollBehavior {
+  const RetroScrollBehavior();
+
+  @override
+  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) => child;
+}
+
 Future<T?> showRetroDialog<T>(BuildContext context, {required String title, required Widget Function(BuildContext) builder}) {
   return showGeneralDialog<T>(
     context: context,
