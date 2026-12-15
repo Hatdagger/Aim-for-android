@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
@@ -8,6 +9,7 @@ import '../app/qwen_commands.dart';
 import '../oscar/bytes.dart';
 import 'retro.dart';
 import 'qwen_lora_screen.dart';
+import 'qwen_screens.dart';
 import 'retro_text_field.dart';
 
 /// The Qwen menu: every command the Qwen AIM bridge understands, as buttons
@@ -104,6 +106,84 @@ class QwenMenu {
       return null;
     }
     return (result == null || result.isEmpty) ? null : result;
+  }
+
+  /// Asks the bridge for a screen's state ("/app pictures" ...), quietly: neither the question nor the
+  /// answer shows in the chat. null when it didn't answer (or is too old to know /app; then it says so).
+  /// [quiet]: no "Asking…" box (for refreshing a screen that's already open).
+  Future<Map<String, dynamic>?> askApp(String what, {bool quiet = false, Duration timeout = const Duration(seconds: 40)}) async {
+    if (!app.isOnline(screenName)) {
+      if (!quiet) {
+        await showRetroMessage(context, 'Qwen', '$_name is offline, so it can\'t answer right now. '
+            'Start Qwen Launcher on the PC (or wait for it to sign on) and try again.');
+      }
+      return null;
+    }
+    final kind = what.split(' ').first;
+    final key = normalizeSn(screenName);
+    final done = Completer<Object?>();
+    final parts = <int, String>{};
+    final sub = app.incoming.listen((e) {
+      if (e.$1 != key || e.$2.system || done.isCompleted) return;
+      final text = e.$2.text;
+      if (isUnknownCommand(text, 'app')) {
+        done.complete('old');
+        return;
+      }
+      final p = parseAppPart(text);
+      if (p == null || (p.kind != kind && p.kind != 'error')) return;
+      parts[p.index] = p.data;
+      if (parts.length == p.count) {
+        try {
+          done.complete(jsonDecode([for (var i = 1; i <= p.count; i++) parts[i] ?? ''].join()));
+        } catch (_) {
+          done.complete(null);
+        }
+      }
+    });
+    final giveUp = Timer(timeout, () {
+      if (!done.isCompleted) done.complete(null);
+    });
+    app.sendQuiet(screenName, '/app $what');
+    var waiting = !quiet;
+    final ctx = context;
+    if (!quiet) {
+      unawaited(showRetroDialog<void>(ctx, title: 'Qwen', builder: (c) {
+        return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(padding: const EdgeInsets.all(10), child: Text('Asking $_name…')),
+          Align(
+            alignment: Alignment.centerRight,
+            child: RetroButton(autofocus: true, onPressed: () => Navigator.of(c).pop(), child: const Text('Cancel')),
+          ),
+        ]);
+      }).then((_) {
+        waiting = false;
+        if (!done.isCompleted) done.complete('cancel');
+      }));
+    }
+    final r = await done.future;
+    unawaited(sub.cancel());
+    giveUp.cancel();
+    if (waiting && ctx.mounted) Navigator.of(ctx, rootNavigator: true).pop();
+    if (r == 'cancel') return null;
+    if (r == 'old') {
+      if (!quiet && ctx.mounted) {
+        await showRetroMessage(ctx, 'Update Qwen Launcher', 'This screen needs Qwen Launcher 2.14.0 or newer on the PC. '
+            'Send File it the new QwenLauncher zip, then tap Install update in this menu.');
+      }
+      return null;
+    }
+    if (r is! Map<String, dynamic>) {
+      if (!quiet && ctx.mounted) {
+        await showRetroMessage(ctx, 'Qwen', '$_name didn\'t answer in time. Try again in a moment.');
+      }
+      return null;
+    }
+    if (r['error'] != null) {
+      if (!quiet && ctx.mounted) await showRetroMessage(ctx, 'Qwen', 'Qwen couldn\'t answer: ${r['error']}');
+      return null;
+    }
+    return r;
   }
 
   Future<QwenList?> _chats() async {
@@ -273,6 +353,9 @@ abstract class QwenLink {
   bool isOnline(String screenName);
   void send(String screenName, String text);
 
+  /// Sends without showing it in the chat (the app's own /app questions).
+  void sendQuiet(String screenName, String text);
+
   /// IMs from buddies as (normalized screen name, line).
   Stream<(String, ChatLine)> get incoming;
 }
@@ -286,6 +369,8 @@ class AppQwenLink implements QwenLink {
   bool isOnline(String sn) => app.isBuddyOnline(sn);
   @override
   void send(String sn, String text) => app.send(sn, text);
+  @override
+  void sendQuiet(String sn, String text) => app.sendQuiet(sn, text);
   @override
   Stream<(String, ChatLine)> get incoming => app.incomingLines;
 }
@@ -342,9 +427,9 @@ class _MenuBody extends StatelessWidget {
             () => m.confirmThen('Discard Changes', 'Drop the changes Qwen prepared?', '/discard', yes: 'Discard')),
       ]),
       ('Pictures', [
-        _Entry(Icons.image_outlined, 'Picture maker', cmd('/images')),
+        _Entry(Icons.settings_outlined, 'Picture settings…', () => QwenScreens(m).pictures()),
         _Entry(Icons.tune, 'LoRAs…', m.loras),
-        _Entry(Icons.collections_outlined, 'References', cmd('/ref')),
+        _Entry(Icons.collections_outlined, 'References…', () => QwenScreens(m).references()),
         _Entry(Icons.layers_clear_outlined, 'Clear references', cmd('/ref clear')),
         _Entry(Icons.filter_none, 'Versions…', () => m.chooseThen('Versions per Picture',
             'How many versions of each picture?', {'1': '/images count 1', '2': '/images count 2',
@@ -353,6 +438,10 @@ class _MenuBody extends StatelessWidget {
             'Find hands and faces in new pictures and redraw them? (Slower, but fewer odd fingers.)',
             {'On': '/images fix on', 'Off': '/images fix off'})),
         _Entry(Icons.restart_alt, 'Restart maker', cmd('/images restart')),
+        _Entry(Icons.image_outlined, 'Maker status', cmd('/images')),
+      ]),
+      ('Voice', [
+        _Entry(Icons.record_voice_over_outlined, 'Voice settings…', () => QwenScreens(m).voice()),
       ]),
       ('Files', [
         _Entry(Icons.swap_vert, 'Transfers', cmd('/transfers')),
@@ -369,6 +458,7 @@ class _MenuBody extends StatelessWidget {
             'Forget the summary of the older part of this chat?', '/summary clear', yes: 'Forget')),
       ]),
       ('Qwen Launcher on the PC', [
+        _Entry(Icons.download_for_offline_outlined, 'Installs and updates…', () => QwenScreens(m).installs()),
         _Entry(Icons.system_update_alt, 'Check for update', cmd('/update')),
         _Entry(Icons.download_done, 'Install update…', () => m.confirmThen('Install Update',
             'Install the new version on the PC? Qwen is gone for a few minutes while it restarts.', '/update now',

@@ -51,6 +51,7 @@ def patch_android():
         'android.permission.WAKE_LOCK',
         'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
         'android.permission.VIBRATE',
+        'android.permission.RECORD_AUDIO',  # hold-to-talk voice notes to Qwen
         'android.permission.REQUEST_INSTALL_PACKAGES',  # in-app updates
         'android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION',  # later updates without a prompt (Android 12+)
     ]
