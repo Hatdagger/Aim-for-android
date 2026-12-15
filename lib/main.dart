@@ -97,6 +97,7 @@ class _AimAppState extends State<AimApp> {
       title: 'AIM',
       debugShowCheckedModeBanner: false,
       theme: Retro.theme(),
+      scrollBehavior: const RetroScrollBehavior(),
       navigatorKey: navigatorKey,
       builder: (ctx, child) => Listener(
         // Touching the T9 phone itself shouldn't leave controller mode.

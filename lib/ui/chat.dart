@@ -43,6 +43,13 @@ class _ChatPaneState extends State<ChatPane> {
   int _lastCount = -1;
   late final AppState _app;
   late final InputMode _mode;
+  late final AppLifecycleListener _life;
+
+  /// Bumped when the app comes back to the screen. The message area (list,
+  /// wallpaper) is keyed on it, so it is built and painted from scratch:
+  /// on some phones it could come back covered in a gray film that only
+  /// restarting the app cleared.
+  int _redraw = 0;
 
   @override
   void initState() {
@@ -50,7 +57,20 @@ class _ChatPaneState extends State<ChatPane> {
     _app = context.read<AppState>();
     _mode = context.read<InputMode>();
     _mode.pushHandler(_onPad);
+    _life = AppLifecycleListener(onResume: _repaintMessages);
     WidgetsBinding.instance.addPostFrameCallback((_) => _app.openConversation(widget.screenName));
+  }
+
+  /// Rebuilds the message area, keeping where you were scrolled to.
+  void _repaintMessages() {
+    if (!mounted) return;
+    final offset = _scroll.hasClients ? _scroll.position.pixels : 0.0;
+    setState(() => _redraw++);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients || offset <= 0) return;
+      final p = _scroll.position;
+      _scroll.jumpTo(offset.clamp(p.minScrollExtent, p.maxScrollExtent));
+    });
   }
 
   @override
@@ -65,6 +85,7 @@ class _ChatPaneState extends State<ChatPane> {
   @override
   void dispose() {
     _mode.removeHandler(_onPad);
+    _life.dispose();
     _typingTimer?.cancel();
     if (_sentTyping != 0) _app.typing(widget.screenName, 0);
     if (_app.openChat == normalizeSn(widget.screenName)) {
@@ -212,7 +233,7 @@ class _ChatPaneState extends State<ChatPane> {
           Expanded(
             child: Sunken(
               padding: EdgeInsets.zero,
-              child: Stack(fit: StackFit.expand, children: [
+              child: Stack(key: ValueKey('messages-$_redraw'), fit: StackFit.expand, children: [
                 ChatWallpaper(spec: context.watch<AppSettings>().wallpaperFor(widget.screenName)),
                 ListView.builder(
                 controller: _scroll,
