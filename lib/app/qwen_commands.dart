@@ -166,3 +166,145 @@ String numberList(Iterable<int> numbers) {
   }
   return out.join(',');
 }
+
+// ------------------------------------------------------------------ LoRAs
+
+/// One LoRA from a /lora reply ("1. mech-armor (Flux) ON 0.8 · words: robot").
+class QwenLora {
+  final int number;
+  final String name;
+
+  /// The picture model it's made for, as the bridge labels it: Flux, SDXL, Z-Image, SD 1.5.
+  final String model;
+  final bool on;
+  final double strength;
+  final String words;
+  const QwenLora(this.number, this.name, this.model, {this.on = false, this.strength = 1.0, this.words = ''});
+
+  /// What /lora on|off|strength|remove expect: the name, or the number when
+  /// the name is only digits (the bridge would read it as a number).
+  String get ref => RegExp(r'^\d+$').hasMatch(name) ? '$number' : name;
+}
+
+/// A parsed /lora reply.
+class QwenLoras {
+  /// The picture model in use now ("FLUX.1 dev"), '' when unknown or none.
+  final String pictureModel;
+  final List<QwenLora> items;
+  const QwenLoras(this.pictureModel, this.items);
+
+  /// [pictureModel] in the same words as [QwenLora.model].
+  String get currentModel => loraModelLabel(pictureModel);
+}
+
+/// The bridge says "FLUX.1 dev" / "Z-Image Turbo" for the picture model but
+/// "Flux" / "Z-Image" for what a LoRA is made for.
+String loraModelLabel(String pictureModel) {
+  final p = pictureModel.toLowerCase();
+  if (p.contains('flux')) return 'Flux';
+  if (p.contains('z-image') || p.contains('zimage')) return 'Z-Image';
+  if (p.contains('sdxl') || p.contains('xl')) return 'SDXL';
+  if (p.contains('1.5')) return 'SD 1.5';
+  return pictureModel == 'none' || pictureModel == '?' ? '' : pictureModel;
+}
+
+/// The /images word that switches to the picture model a LoRA label names.
+String? imagesSwitchFor(String model) => const {
+      'Flux': 'flux',
+      'SDXL': 'sdxl',
+      'Z-Image': 'zimage',
+      'SD 1.5': 'sd15',
+    }[model];
+
+final _loraHead = RegExp(r'^\s*LoRAs on the PC \(picture model now: (.+?)\):\s*$', multiLine: true);
+final _loraNone = RegExp(r'^\s*No LoRAs yet\.', multiLine: true);
+final _loraLine = RegExp(r'^\s*(\d+)\.\s+(\S+)\s+\(([^)]*)\)\s+(?:ON\s+(-?[\d.]+(?:e-?\d+)?)|off)(?:\s+·\s+words:\s*(.*?))?\s*$');
+
+/// Reads a /lora reply. [extra] are follow-up IMs when a long list was split.
+QwenLoras? parseLoras(String text, [List<String> extra = const []]) {
+  final t = _clean(text);
+  if (_loraNone.hasMatch(t)) return const QwenLoras('', []);
+  final head = _loraHead.firstMatch(t);
+  if (head == null) return null;
+  final items = <QwenLora>[];
+  for (final part in [t.substring(head.end), ...extra.map(_clean)]) {
+    for (final raw in part.split('\n')) {
+      final m = _loraLine.firstMatch(raw);
+      if (m == null) continue;
+      items.add(QwenLora(int.parse(m.group(1)!), m.group(2)!, m.group(3)!.trim(),
+          on: m.group(4) != null,
+          strength: double.tryParse(m.group(4) ?? '') ?? 1.0,
+          words: (m.group(5) ?? '').trim()));
+    }
+  }
+  if (items.isEmpty) {
+    // A LoRA line the bridge wrote in a shape we don't know: show nothing rather than a wrong list.
+    if (RegExp(r'^\s*\d+\.\s', multiLine: true).hasMatch(t.substring(head.end))) return null;
+  }
+  final model = head.group(1)!.trim();
+  return QwenLoras(model == 'none' ? '' : model, items);
+}
+
+/// True when a split-up /lora list continues in this IM.
+bool isLoraContinuation(String text) {
+  final lines = _clean(text).split('\n').where((l) => l.trim().isNotEmpty).toList();
+  return lines.isNotEmpty &&
+      lines.every((l) => _loraLine.hasMatch(l) || l.trim().startsWith('/') || l.trim().startsWith('Only LoRAs made'));
+}
+
+/// The bridge won't change LoRAs because "remote setup" is off on the PC.
+bool loraChangesBlocked(String text) => text.contains('over AIM is switched off');
+
+/// One Civitai search hit from /lora find.
+class QwenLoraHit {
+  final int number;
+  final String title;
+
+  /// Civitai's base model ("Flux.1 D", "Pony"...).
+  final String base;
+
+  /// Our picture model label for it (Flux, SDXL...), from the group header.
+  final String model;
+  final bool forCurrentModel;
+  final String downloads;
+  final String url;
+  const QwenLoraHit(this.number, this.title, this.base, this.model,
+      {this.forCurrentModel = false, this.downloads = '', this.url = ''});
+}
+
+final _findHead = RegExp(r"^\s*(?:Civitai LoRAs for .+:|Nothing on Civitai has all of .+ in its name; closest:)\s*$",
+    multiLine: true);
+final _findGroup = RegExp(r'^\s*For (.+?) \((your picture model now|switch with .+)\):\s*$');
+final _findLine = RegExp(r'^\s*(\d+)\.\s+(.+)\s+\(([^(),]+),\s+([\d,.]+) downloads\)\s+(\S+)\s*$');
+
+/// Reads a /lora find reply: (true when every word matched, hits), or null.
+(bool, List<QwenLoraHit>)? parseLoraFind(String text) {
+  final t = _clean(text);
+  final head = _findHead.firstMatch(t);
+  if (head == null) return null;
+  final exact = !head.group(0)!.contains('closest');
+  final hits = <QwenLoraHit>[];
+  var model = '';
+  var current = false;
+  for (final raw in t.substring(head.end).split('\n')) {
+    final g = _findGroup.firstMatch(raw);
+    if (g != null) {
+      model = g.group(1)!.trim();
+      current = g.group(2)!.startsWith('your');
+      continue;
+    }
+    final m = _findLine.firstMatch(raw);
+    if (m != null) {
+      hits.add(QwenLoraHit(int.parse(m.group(1)!), m.group(2)!.trim(), m.group(3)!.trim(), model,
+          forCurrentModel: current, downloads: m.group(4)!, url: m.group(5)!));
+    }
+  }
+  return (exact, hits);
+}
+
+/// Other answers /lora find can get (nothing found, Civitai trouble).
+bool isLoraFindAnswer(String text) =>
+    parseLoraFind(text) != null ||
+    text.startsWith('No LoRAs on Civitai') ||
+    text.startsWith('Civitai search didn') ||
+    loraChangesBlocked(text);

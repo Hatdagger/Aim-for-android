@@ -7,6 +7,7 @@ import '../app/history.dart';
 import '../app/qwen_commands.dart';
 import '../oscar/bytes.dart';
 import 'retro.dart';
+import 'qwen_lora_screen.dart';
 import 'retro_text_field.dart';
 
 /// The Qwen menu: every command the Qwen AIM bridge understands, as buttons
@@ -25,6 +26,7 @@ class QwenMenu {
       QwenMenu(context, AppQwenLink(app), screenName);
 
   String get _name => app.displayName(screenName);
+  String get buddyName => _name;
 
   /// Opens the menu. Commands run after it closes.
   Future<void> open() async {
@@ -41,7 +43,7 @@ class QwenMenu {
   /// plus any IMs that continue a list split into pieces. Shows "Asking
   /// Qwen…" with Cancel meanwhile. null when cancelled or Qwen didn't answer.
   Future<List<String>?> ask(String command, bool Function(String) match,
-      {Duration timeout = const Duration(seconds: 120)}) async {
+      {Duration timeout = const Duration(seconds: 120), bool Function(String)? continues}) async {
     if (!app.isOnline(screenName)) {
       await showRetroMessage(context, 'Qwen', '$_name is offline, so it can\'t answer right now. '
           'Start Qwen Launcher on the PC (or wait for it to sign on) and try again.');
@@ -61,7 +63,7 @@ class QwenMenu {
       if (got.isEmpty) {
         if (!match(text)) return;
         got.add(text);
-      } else if (isListContinuation(text)) {
+      } else if ((continues ?? isListContinuation)(text)) {
         got.add(text);
       } else {
         return;
@@ -260,6 +262,9 @@ class QwenMenu {
   }
 
   Future<void> sendCommand(String command) async => _send(command);
+
+  /// The LoRA screen: switches and strength sliders instead of /lora commands.
+  Future<void> loras() => LoraScreen(this).open();
 }
 
 /// What the menu needs from the app: sending IMs and hearing the answers.
@@ -338,6 +343,7 @@ class _MenuBody extends StatelessWidget {
       ]),
       ('Pictures', [
         _Entry(Icons.image_outlined, 'Picture maker', cmd('/images')),
+        _Entry(Icons.tune, 'LoRAs…', m.loras),
         _Entry(Icons.collections_outlined, 'References', cmd('/ref')),
         _Entry(Icons.layers_clear_outlined, 'Clear references', cmd('/ref clear')),
         _Entry(Icons.filter_none, 'Versions…', () => m.chooseThen('Versions per Picture',

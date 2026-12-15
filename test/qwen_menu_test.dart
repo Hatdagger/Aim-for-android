@@ -10,6 +10,7 @@ import 'package:aim_for_android/ui/qwen_menu.dart';
 import 'package:aim_for_android/ui/retro.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'qwen_bridge_samples.dart';
@@ -65,6 +66,50 @@ void main() {
       expect(l.items.length, 25);
       expect(l.items.last.number, 25);
       expect(l.more, 7);
+    });
+
+
+    test('/lora', () {
+      final l = parseLoras(messageText(bridgeLora['list']![0]))!;
+      expect(l.pictureModel, 'FLUX.1 dev');
+      expect(l.currentModel, 'Flux');
+      expect(l.items.map((x) => x.name), ['mech-armor', 'watercolor', 'pixel-art-xl', '1990']);
+      expect(l.items[0].on, isTrue);
+      expect(l.items[0].strength, 0.8);
+      expect(l.items[0].words, 'mecharmor, robot');
+      expect(l.items[1].on, isFalse);
+      expect(l.items[2].model, 'SDXL');
+      expect(l.items[2].strength, 1.2);
+      expect(l.items[3].model, 'Z-Image');
+      expect(l.items[0].ref, 'mech-armor');
+      expect(l.items[3].ref, '4');   // a name that's only digits goes by number
+      expect(parseLoras(messageText(bridgeLora['empty']![0]))!.items, isEmpty);
+      expect(parseLoras(said('chats')), isNull);
+    });
+
+    test('a long /lora list split over IMs', () {
+      final parts = bridgeLora['long']!.map(messageText).toList();
+      expect(parts.length, greaterThan(1));
+      expect(parts.skip(1).every(isLoraContinuation), isTrue);
+      final l = parseLoras(parts[0], parts.sublist(1))!;
+      expect(l.items.length, 24);
+      expect(l.currentModel, 'SDXL');
+    });
+
+    test('/lora find', () {
+      final (exact, hits) = parseLoraFind(messageText(bridgeLora['find']![0]))!;
+      expect(exact, isTrue);
+      expect(hits.length, 2);
+      expect(hits[0].title, 'Mech Armor Flux');
+      expect(hits[0].model, 'Flux');
+      expect(hits[0].forCurrentModel, isTrue);
+      expect(hits[0].downloads, '12,345');
+      expect(hits[1].title, 'Gundam style · XL');
+      expect(hits[1].base, 'Pony');
+      expect(hits[1].model, 'SDXL');
+      expect(hits[1].forCurrentModel, isFalse);
+      expect(isLoraFindAnswer('Civitai search didn\'t work: timeout'), isTrue);
+      expect(isLoraFindAnswer('hello'), isFalse);
     });
 
     test('/folders', () {
@@ -131,8 +176,11 @@ void main() {
 
     Future<void> openMenu(WidgetTester tester) async {
       app = FakeQwen();
+      SharedPreferences.setMockInitialValues({});
+      final settings = AppSettings();
+      await tester.runAsync(settings.load);
       await tester.binding.setSurfaceSize(const Size(360, 780));
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(ChangeNotifierProvider(create: (_) => InputMode(settings), child: MaterialApp(
         theme: Retro.theme(),
         home: Scaffold(
           body: Builder(
@@ -141,7 +189,7 @@ void main() {
             ),
           ),
         ),
-      ));
+      )));
       await tester.tap(find.text('menu'));
       await tester.pumpAndSettle();
     }
@@ -198,6 +246,73 @@ void main() {
       await tester.tap(find.text('qwen2.5-coder:7b'));
       await tester.pumpAndSettle();
       expect(app.sent, ['/model', '/model 2']);
+    });
+
+
+    Future<void> openLoras(WidgetTester tester) async {
+      await openMenu(tester);
+      app.replies['/lora'] = bridgeLora['list']!;
+      await tapMenu(tester, 'LoRAs…');
+      await waitForQwen(tester);
+    }
+
+    testWidgets('LoRAs: grouped by picture model, tap to switch on and off', (tester) async {
+      await openLoras(tester);
+      expect(find.text('Flux (picture model now)'), findsOneWidget);
+      expect(find.text('For SDXL'), findsOneWidget);
+      expect(find.text('Use SDXL'), findsOneWidget);
+      await tester.tap(find.text('watercolor'));
+      await tester.pump();
+      await tester.tap(find.text('mech-armor'));
+      await tester.pump();
+      expect(app.sent, ['/lora', '/lora on watercolor 1', '/lora off mech-armor']);
+      await tester.tap(find.text('All off'));
+      await tester.pump();
+      expect(app.sent.last, '/lora off all');
+    });
+
+    testWidgets('LoRAs: dragging the slider sends one strength change', (tester) async {
+      await openLoras(tester);
+      final slider = find.byType(Slider).first;
+      await tester.drag(slider, const Offset(-400, 0));
+      await tester.pumpAndSettle();
+      expect(app.sent, ['/lora', '/lora on mech-armor 0']);
+    });
+
+    testWidgets('LoRAs: remove asks first', (tester) async {
+      await openLoras(tester);
+      await tester.tap(find.byTooltip('Remove watercolor'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove'));
+      await tester.pumpAndSettle();
+      expect(app.sent, ['/lora', '/lora remove watercolor']);
+      expect(find.text('watercolor'), findsNothing);
+      await tester.ensureVisible(find.text('1990'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('1990'));   // renumbered: now 3
+      await tester.pump();
+      expect(app.sent.last, '/lora on 3 1');
+    });
+
+    testWidgets('LoRAs: find on Civitai and download', (tester) async {
+      await openLoras(tester);
+      app.replies['/lora find mech'] = bridgeLora['find']!;
+      await tester.tap(find.text('Find LoRAs…'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'mech');
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();   // the text box closes before its controller is let go
+      await waitForQwen(tester);
+      expect(find.text('Mech Armor Flux'), findsOneWidget);
+      await tester.tap(find.text('Gundam style · XL'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('only works after you switch'), findsOneWidget);
+      await tester.tap(find.text('Download'));
+      await tester.pumpAndSettle();
+      expect(app.sent, ['/lora', '/lora find mech', '/lora add 2']);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.text('Find LoRAs…'), findsNothing);   // the LoRA screen closed
     });
 
     testWidgets('plain buttons send their command', (tester) async {
