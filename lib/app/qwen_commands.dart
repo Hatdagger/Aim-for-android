@@ -308,3 +308,35 @@ bool isLoraFindAnswer(String text) =>
     text.startsWith('No LoRAs on Civitai') ||
     text.startsWith('Civitai search didn') ||
     loraChangesBlocked(text);
+
+// ------------------------------------------------------------------ app screens (QwenLauncher 2.14.0+)
+
+/// One piece of a "/app <what>" answer: `QwenApp <what> <i>/<n> <json part>`.
+/// The pieces joined in order are one JSON object. The app hides these IMs.
+class QwenAppPart {
+  final String kind;
+  final int index;
+  final int count;
+  final String data;
+  const QwenAppPart(this.kind, this.index, this.count, this.data);
+}
+
+final _appPart = RegExp(r'^QwenApp (\S+) (\d+)/(\d+) ([\s\S]*)$');
+
+/// Reads one QwenApp IM, or null when [text] isn't one.
+QwenAppPart? parseAppPart(String text) {
+  final m = _appPart.firstMatch(text.trim());
+  if (m == null) return null;
+  final i = int.parse(m.group(2)!), n = int.parse(m.group(3)!);
+  if (i < 1 || n < 1 || i > n) return null;
+  return QwenAppPart(m.group(1)!, i, n, m.group(4)!);
+}
+
+/// True for the bridge's hidden answers to the app.
+bool isAppReply(String text) => text.startsWith('QwenApp ');
+
+/// The bridge is older than 2.14.0 and doesn't know /app or /pic.
+bool isUnknownCommand(String text, String command) => text.startsWith("I don't know /$command.");
+
+/// Received files the app asked for (reference previews), kept out of the chat.
+bool isAppFile(String name) => RegExp(r'^qwen-refs-\d+\.jpg$', caseSensitive: false).hasMatch(name);

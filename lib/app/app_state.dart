@@ -345,6 +345,11 @@ class AppState extends ChangeNotifier {
   }
 
   void _addIncoming(String from, ChatLine line) {
+    if (!line.mine && !line.system && _isAppTraffic(from, line)) {
+      // Qwen's answers to the app's screens (and the previews they asked for) stay out of the chat.
+      _incomingLines.add((normalizeSn(from), line));
+      return;
+    }
     final conv = conversationFor(from);
     final first = conv.lines.where((l) => !l.system).isEmpty;
     conv.displayName = from;
@@ -366,6 +371,22 @@ class AppState extends ChangeNotifier {
 
   /// Show the Qwen command menu in this buddy's IM window.
   bool isQwenBuddy(String sn) => settings.qwenMenuFor(sn) ?? qwenByName(sn);
+
+  /// Files from this Qwen buddy are taken without asking (pictures, songs, previews you asked Qwen for).
+  bool autoAcceptFrom(String sn) => isQwenBuddy(sn) && (settings.qwenFilesFor(sn) ?? true);
+
+  bool _isAppTraffic(String from, ChatLine line) {
+    if (!isQwenBuddy(from)) return false;
+    if (line.text.isNotEmpty) return isAppReply(line.text) && line.files.isEmpty;
+    return line.files.isNotEmpty && line.files.every((f) => isAppFile(parseFileEntry(f).$1));
+  }
+
+  /// Sends a command to a Qwen buddy without showing it in the chat (the app's own questions, like /app).
+  void sendQuiet(String to, String text) {
+    final c = client;
+    if (c == null || text.trim().isEmpty) return;
+    c.send(to, text.trim());
+  }
 
   void _alert(Conversation conv, {bool first = false}) {
     final viewing = foreground && openChat == conv.key;
@@ -747,7 +768,11 @@ class AppState extends ChangeNotifier {
     final who = conv.displayName;
     switch (e.state) {
       case XferState.offered:
-        _alert(conv);
+        if (!x.outgoing && autoAcceptFrom(x.peer)) {
+          unawaited(acceptFile(x.id));
+        } else {
+          _alert(conv);
+        }
       case XferState.done:
         if (x.outgoing) {
           _note(x.peer, 'Sent ${x.label} (${formatBytes(x.totalSize)}) to $who.');

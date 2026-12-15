@@ -17,6 +17,8 @@ import 'direct_connect_ui.dart';
 import 'file_transfer_ui.dart';
 import 'profile_screen.dart';
 import 'qwen_menu.dart';
+import 'qwen_screens.dart';
+import 'voice_note.dart';
 import 'retro.dart';
 import 'color_picker.dart';
 import 'retro_text_field.dart';
@@ -354,6 +356,14 @@ class _ChatPaneState extends State<ChatPane> {
       icon(Icons.person_add_alt_1, 'Add Buddy', signedOn && !buddy ? () => _addBuddy(name) : null),
       if (app.isQwenBuddy(widget.screenName))
         icon(Icons.smart_toy_outlined, 'Qwen commands', _openQwenMenu),
+      if (app.isQwenBuddy(widget.screenName) && signedOn)
+        Tooltip(
+          message: 'Hold to talk',
+          child: Padding(
+            padding: const EdgeInsets.only(left: 2),
+            child: TalkButton(app: app, screenName: widget.screenName, compact: true),
+          ),
+        ),
       icon(Icons.attach_file, 'Send File', signedOn ? _sendFiles : null),
       icon(Icons.info_outline, 'Get Info', () => Navigator.of(context)
           .push(MaterialPageRoute(builder: (_) => ProfileScreen(screenName: widget.screenName)))),
@@ -374,6 +384,13 @@ class _ChatPaneState extends State<ChatPane> {
           signedOn ? () => _block(name, !blocked) : null),
       _barButton(Icons.person_add_alt_1, 'Add Buddy', signedOn && !buddy ? () => _addBuddy(name) : null),
       if (app.isQwenBuddy(widget.screenName)) _barButton(Icons.smart_toy_outlined, 'Qwen', _openQwenMenu),
+      if (app.isQwenBuddy(widget.screenName) && signedOn)
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(right: 2),
+            child: TalkButton(app: app, screenName: widget.screenName),
+          ),
+        ),
       _barButton(Icons.attach_file, 'Send File', signedOn ? _sendFiles : null),
       _barButton(Icons.info_outline, 'Get Info', () => Navigator.of(context)
           .push(MaterialPageRoute(builder: (_) => ProfileScreen(screenName: widget.screenName)))),
@@ -605,6 +622,9 @@ class _ChatPaneState extends State<ChatPane> {
             entries: l.files,
             onOpen: app.openReceivedFile,
             onPicture: (p) => PictureViewer.open(context, p, 'Picture from ${l.from}'),
+            underPicture: !l.mine && app.isQwenBuddy(widget.screenName)
+                ? (name) => QwenPictureButtons(menu: QwenMenu.of(context, app, widget.screenName), fileName: name)
+                : null,
           ),
         if (pending != null) _pendingRow(app, pending),
       ]),

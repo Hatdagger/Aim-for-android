@@ -33,3 +33,27 @@ const bridgeLora = <String, List<String>>{
     '<HTML><BODY BGCOLOR="#ffffff"><FONT LANG="0">18. lora-number-18-with-a-long-name (SDXL) ON 1 · words: some trigger words here, more words, and more<BR>19. lora-number-19-with-a-long-name (SDXL) off · words: some trigger words here, more words, and more<BR>20. lora-number-20-with-a-long-name (SDXL) ON 1 · words: some trigger words here, more words, and more<BR>21. lora-number-21-with-a-long-name (SDXL) off · words: some trigger words here, more words, and more<BR>22. lora-number-22-with-a-long-name (SDXL) ON 1 · words: some trigger words here, more words, and more<BR>23. lora-number-23-with-a-long-name (SDXL) off · words: some trigger words here, more words, and more<BR>24. lora-number-24-with-a-long-name (SDXL) ON 1 · words: some trigger words here, more words, and more<BR>Only LoRAs made for the current picture model are used.<BR>/lora  list · /lora find anime watercolor  (search Civitai) · /lora add 2 | &lt;civitai link&gt; | &lt;words&gt;  (download) · /lora on 1 [0.8] · /lora off 1|all · /lora strength 1 0.6 · /lora remove 1 · /lora token &lt;Civitai API key&gt;</FONT></BODY></HTML>',
   ],
 };
+
+// /app answers (QwenLauncher 2.14.0 appapi.parts + to_aim_html; installs split small on purpose).
+const bridgeApp = <String, List<String>>{
+  'pictures': [
+    '<HTML><BODY BGCOLOR="#ffffff"><FONT LANG="0">QwenApp pictures 1/1 {"api":1,"installed":true,"remote":true,"model":"flux1-dev-fp8.safetensors","family":"flux","families":["flux","sdxl"],"models":[{"name":"Juggernaut-XL_v9.safetensors","family":"sdxl"},{"name":"flux1-dev-fp8.safetensors","family":"flux"}],"names":{"sd15":"SD 1.5","sdxl":"SDXL","flux":"FLUX.1 dev","zimage":"Z-Image Turbo"},"fast":true,"fast_installed":true,"fix":"hands","fix_installed":false,"detail":"auto","count":2,"ref_mode":"like","ref_strength":0.6,"video":"","videos":[],"video_seconds":5,"lowvram":false,"loras_on":[]}</FONT></BODY></HTML>',
+  ],
+  'installs': [
+    '<HTML><BODY BGCOLOR="#ffffff"><FONT LANG="0">QwenApp installs 1/6 {"api":1,"remote":true,"version":"2.14.0","update":"2.14.1","watchdog":null,"items":[{"id":"images","label":"Picture maker (ComfyUI)","size":"6-13 GB","command":"/install images","installed":true},{"id":"sdxl","label":"SDXL picture model (Juggernaut XL)","size":"7 GB","command":"/install images sdxl</FONT></BODY></HTML>',
+    '<HTML><BODY BGCOLOR="#ffffff"><FONT LANG="0">QwenApp installs 2/6 ","installed":true},{"id":"flux","label":"Flux picture model (FLUX.1 dev)","size":"17-30 GB","command":"/install images flux","installed":true},{"id":"zimage","label":"Z-Image Turbo picture model","size":"20 GB","command":"/install images zimage","installed":false},{"id":"fast","label":"Flux fast dr</FONT></BODY></HTML>',
+    '<HTML><BODY BGCOLOR="#ffffff"><FONT LANG="0">QwenApp installs 3/6 afts","size":"0.7 GB","command":"/install images fast","installed":true},{"id":"fix","label":"Hand and face clean-up","size":"1 GB","command":"/install images fix","installed":false},{"id":"wan5b","label":"Video (Wan 2.2 5B)","size":"18 GB","command":"/install video","installed":false},{"id":"wan14b</FONT></BODY></HTML>',
+    '<HTML><BODY BGCOLOR="#ffffff"><FONT LANG="0">QwenApp installs 4/6 ","label":"Video, smoother (Wan 2.2 14B)","size":"33 GB","command":"/install video 14b","installed":false},{"id":"music","label":"Music (ACE-Step 1.5)","size":"10 GB","command":"/install music","installed":false},{"id":"3d","label":"3D models (Hunyuan3D 2.1)","size":"7.5 GB","command":"/install 3d",</FONT></BODY></HTML>',
+    '<HTML><BODY BGCOLOR="#ffffff"><FONT LANG="0">QwenApp installs 5/6 "installed":false},{"id":"voice","label":"Voice notes and spoken replies","size":"4 GB","command":"/install voice","installed":false},{"id":"android","label":"Android app tools","size":"1.5 GB","command":"/install android","installed":false}],"jobs":[{"label":"Video (Wan 2.2 5B)","message":"Download</FONT></BODY></HTML>',
+    '<HTML><BODY BGCOLOR="#ffffff"><FONT LANG="0">QwenApp installs 6/6 ing wan2.2: 42% of 10 GB","percent":42.0,"done":false,"failed":false,"seconds":1797370672}]}</FONT></BODY></HTML>',
+  ],
+  'voice': [
+    '<HTML><BODY BGCOLOR="#ffffff"><FONT LANG="0">QwenApp voice 1/1 {"api":1,"installed":true,"replies":"auto","voice":"af_heart","speed":1.0,"voices":[{"id":"af_heart","about":"warm American woman (default)"},{"id":"bf_emma","about":"British woman"}]}</FONT></BODY></HTML>',
+  ],
+  'refs': [
+    '<HTML><BODY BGCOLOR="#ffffff"><FONT LANG="0">QwenApp refs 1/1 {"api":1,"refs":["mira.png"],"scene":"","mode":"like","strength":0.6,"library":[{"name":"Mira","folder":true,"pictures":3}],"sheet":""}</FONT></BODY></HTML>',
+  ],
+  'unknown': [
+    '<HTML><BODY BGCOLOR="#ffffff"><FONT LANG="0">I don\'t know /app. /help lists the commands.</FONT></BODY></HTML>',
+  ],
+};

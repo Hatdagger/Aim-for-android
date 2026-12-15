@@ -7,6 +7,7 @@ import 'package:aim_for_android/app/qwen_commands.dart';
 import 'package:aim_for_android/app/settings.dart';
 import 'package:aim_for_android/oscar/aim_html.dart';
 import 'package:aim_for_android/ui/qwen_menu.dart';
+import 'package:aim_for_android/ui/qwen_screens.dart';
 import 'package:aim_for_android/ui/retro.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +30,15 @@ class FakeQwen implements QwenLink {
   bool isOnline(String sn) => true;
   @override
   Stream<(String, ChatLine)> get incoming => _in.stream;
+  final quiet = <String>[];
+  @override
+  void sendQuiet(String to, String text) {
+    quiet.add(text);
+    for (final html in replies[text] ?? const <String>[]) {
+      scheduleMicrotask(() => _in.add(('qwen', ChatLine('Qwen', messageText(html), DateTime.now(), mine: false))));
+    }
+  }
+
   @override
   void send(String to, String text) {
     sent.add(text);
@@ -110,6 +120,19 @@ void main() {
       expect(hits[1].forCurrentModel, isFalse);
       expect(isLoraFindAnswer('Civitai search didn\'t work: timeout'), isTrue);
       expect(isLoraFindAnswer('hello'), isFalse);
+    });
+
+
+    test('/app answers in pieces', () {
+      final parts = bridgeApp['installs']!.map(messageText).toList();
+      expect(parts.length, greaterThan(1));
+      final ps = parts.map(parseAppPart).toList();
+      expect(ps.every((p) => p != null && p.kind == 'installs'), isTrue);
+      expect(ps.first!.count, parts.length);
+      expect(isAppReply(parts.first), isTrue);
+      expect(isAppFile('qwen-refs-1765833600.jpg'), isTrue);
+      expect(isAppFile('Qwen_00001_.png'), isFalse);
+      expect(isUnknownCommand(messageText(bridgeApp['unknown']![0]), 'app'), isTrue);
     });
 
     test('/folders', () {
@@ -313,6 +336,99 @@ void main() {
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
       expect(find.text('Find LoRAs…'), findsNothing);   // the LoRA screen closed
+    });
+
+
+    testWidgets('Picture settings: read quietly, change by tapping', (tester) async {
+      await openMenu(tester);
+      app.replies['/app pictures'] = bridgeApp['pictures']!;
+      await tapMenu(tester, 'Picture settings…');
+      await waitForQwen(tester);
+      expect(app.quiet, ['/app pictures']);
+      expect(app.sent, isEmpty);
+      expect(find.textContaining('FLUX.1 dev', findRichText: true), findsOneWidget);
+      expect(find.textContaining('SDXL', findRichText: true), findsOneWidget);
+      expect(find.textContaining('Get Z-Image Turbo'), findsOneWidget);
+      expect(find.text('On'), findsOneWidget);   // fast drafts, only shown for Flux
+      await tester.tap(find.textContaining('SDXL', findRichText: true));
+      await tester.pump();
+      expect(find.textContaining('Install the clean-up'), findsOneWidget);   // not on the PC yet
+      await tester.ensureVisible(find.text('3'));
+      await tester.tap(find.text('3'));
+      await tester.pump();
+      expect(app.sent, ['/images sdxl', '/images count 3']);
+    });
+
+    testWidgets('Installs: pieces joined, progress shown, install asks first', (tester) async {
+      await openMenu(tester);
+      app.replies['/app installs'] = bridgeApp['installs']!;
+      await tapMenu(tester, 'Installs and updates…');
+      await waitForQwen(tester);
+      expect(find.textContaining('2.14.1 is ready'), findsOneWidget);
+      expect(find.text('Video (Wan 2.2 5B)'), findsWidgets);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      final install = find.text('Install');
+      expect(install, findsWidgets);
+      await tester.ensureVisible(install.first);
+      await tester.tap(install.first);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('to the PC ('), findsOneWidget);
+      await tester.tap(find.text('Install').last);
+      await tester.pump(const Duration(seconds: 7));   // the screen polls while downloads run
+      await tester.pump(const Duration(seconds: 1));
+      expect(app.sent.single, startsWith('/install '));
+      expect(app.quiet.length, greaterThan(1));
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('Voice: pick when to talk and the voice', (tester) async {
+      await openMenu(tester);
+      app.replies['/app voice'] = bridgeApp['voice']!;
+      await tapMenu(tester, 'Voice settings…');
+      await waitForQwen(tester);
+      await tester.tap(find.text('Always'));
+      await tester.pump();
+      await tester.tap(find.text('British woman'));
+      await tester.pump();
+      expect(app.sent, ['/voice on', '/voice bf_emma']);
+    });
+
+    testWidgets('References: clear and use one of yours', (tester) async {
+      await openMenu(tester);
+      app.replies['/app refs sheet'] = bridgeApp['refs']!;
+      await tapMenu(tester, 'References…');
+      await waitForQwen(tester);
+      expect(find.text('1. mira.png'), findsOneWidget);
+      await tester.tap(find.text('Clear references'));
+      await tester.pump();
+      expect(find.text('1. mira.png'), findsNothing);
+      await tester.tap(find.text('Mira'));
+      await tester.pumpAndSettle();
+      expect(app.sent, ['/ref clear', '/ref use Mira']);
+    });
+
+    testWidgets('An older Qwen Launcher says to update', (tester) async {
+      await openMenu(tester);
+      app.replies['/app voice'] = bridgeApp['unknown']!;
+      await tapMenu(tester, 'Voice settings…');
+      await waitForQwen(tester);
+      expect(find.textContaining('needs Qwen Launcher 2.14.0'), findsOneWidget);
+    });
+
+    testWidgets('Buttons under a picture', (tester) async {
+      app = FakeQwen();
+      await tester.pumpWidget(MaterialApp(
+        theme: Retro.theme(),
+        home: Scaffold(
+          body: Builder(builder: (ctx) => QwenPictureButtons(menu: QwenMenu(ctx, app, 'Qwen'), fileName: 'Qwen_00007_.png')),
+        ),
+      ));
+      await tester.tap(find.text('Full quality'));
+      await tester.tap(find.text('3D'));
+      await tester.tap(find.text('Use as reference'));
+      await tester.pump();
+      expect(app.sent, ['/pic redo Qwen_00007_.png', '/pic 3d Qwen_00007_.png', '/pic ref Qwen_00007_.png']);
     });
 
     testWidgets('plain buttons send their command', (tester) async {

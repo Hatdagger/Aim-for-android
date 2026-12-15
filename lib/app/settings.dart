@@ -308,6 +308,10 @@ class AppSettings extends ChangeNotifier {
   void setQwenMenuFor(String sn, bool? v) =>
       v == null ? _remove('qwen:${normalizeSn(sn)}') : _set('qwen:${normalizeSn(sn)}', v);
 
+  /// Take files from this Qwen buddy without asking: true / false, or null = yes.
+  bool? qwenFilesFor(String sn) => _p.getBool('qwenfiles:${normalizeSn(sn)}');
+  void setQwenFilesFor(String sn, bool v) => _set('qwenfiles:${normalizeSn(sn)}', v);
+
   /// Minutes in the background before the automatic away message goes up.
   int get autoAwayMinutes => _p.getInt('autoAwayMin') ?? 10;
   set autoAwayMinutes(int v) => _set('autoAwayMin', v);

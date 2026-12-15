@@ -128,7 +128,10 @@ class ChatFiles extends StatelessWidget {
 
   /// Pictures show in the chat; tapping one opens it full size.
   final void Function(String path)? onPicture;
-  const ChatFiles({super.key, required this.entries, required this.onOpen, this.onPicture});
+
+  /// Extra buttons under a picture (Qwen's Full quality, Animate…), by file name.
+  final Widget Function(String name)? underPicture;
+  const ChatFiles({super.key, required this.entries, required this.onOpen, this.onPicture, this.underPicture});
 
   @override
   Widget build(BuildContext context) {
@@ -140,7 +143,11 @@ class ChatFiles extends StatelessWidget {
             final (name, where) = parseFileEntry(e);
             final show = onPicture;
             if (show != null && isPictureFile(where) && File(where).existsSync()) {
-              return ChatPicture(image: FileImage(File(where)), onTap: () => show(where));
+              final pic = ChatPicture(image: FileImage(File(where)), onTap: () => show(where));
+              final under = underPicture;
+              if (under == null) return pic;
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min,
+                  children: [pic, under(name)]);
             }
             return RetroButton(
               minWidth: 0,

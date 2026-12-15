@@ -172,6 +172,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
           setState(() {});
         },
       ),
+      if (app.isQwenBuddy(widget.screenName))
+        RetroCheckbox(
+          value: app.autoAcceptFrom(widget.screenName),
+          label: 'Take files from Qwen without asking (pictures, songs, voice replies)',
+          onChanged: (v) {
+            app.settings.setQwenFilesFor(widget.screenName, v);
+            setState(() {});
+          },
+        ),
       const SizedBox(height: 8),
       Align(
         alignment: Alignment.centerRight,
