@@ -25,6 +25,12 @@ class FakeLink implements DownloadLink {
   void sendHidden(String sn, String text) => sent.add(text);
   @override
   Stream<(String, String)> get replies => ctl.stream;
+  final filesSent = <String>[];
+  @override
+  Future<String?> pickAndSendFile(BuildContext context, String sn) async {
+    filesSent.add(sn);
+    return 'DownloadBuddy-1.4.0.zip';
+  }
 
   void reply(List<String> parts) {
     for (final p in parts) {
@@ -52,6 +58,7 @@ void main() {
       expect(s.jobs[3].stuck, isTrue);
       expect(s.jobs[4].where, 'YouTube › Cat Channel');
       expect(s.outside, 'https://mymovies.duckdns.org');
+      expect(s.update.known, isFalse, reason: 'older buddies send no update info');
       expect(s.summary, '1 downloading · 13 waiting · 2 failed · 1 done');
       expect(s.busy, isTrue);
     });
@@ -189,6 +196,45 @@ void main() {
       await t.pump(const Duration(seconds: 10));
       expect(link.sent.length, n + 1);
       expect(link.sent.last, '/app downloads');
+      await close(t);
+    });
+
+    testWidgets('update: send the zip, then Install, or go back', (t) async {
+      final link = FakeLink();
+      await show(t, link);
+      link.reply(updateIdleParts);
+      await t.pump();
+      expect(find.text('Download Buddy 1.3.0'), findsOneWidget);
+      await tap(t, 'Send update…');
+      await t.pump(const Duration(milliseconds: 400));
+      await t.tap(find.text('Pick zip'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      expect(link.filesSent, ['DLBuddy']);
+      expect(find.textContaining('Sending DownloadBuddy-1.4.0.zip'), findsOneWidget);
+      // the buddy got it: an Install button shows up
+      link.reply(updateReadyParts);
+      await t.pump();
+      await t.pump();
+      expect(find.textContaining('1.4.0 is ready'), findsOneWidget);
+      await tap(t, 'Install');
+      expect(link.sent.last, '/app do update now');
+      link.reply(updateInstallingParts);
+      await t.pump();
+      expect(find.textContaining('Installing Download Buddy 1.4.0'), findsOneWidget);
+      // while it installs the screen keeps asking, to see it come back
+      final n = link.sent.length;
+      await t.pump(const Duration(seconds: 21));
+      expect(link.sent.length, greaterThan(n));
+      // going back asks first
+      link.reply(updateIdleParts);
+      await t.pump();
+      await tap(t, 'Go back to 1.2.0');
+      await t.pump(const Duration(milliseconds: 400));
+      await t.tap(find.text('Go back').last);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      expect(link.sent.last, '/app do update back');
       await close(t);
     });
 
