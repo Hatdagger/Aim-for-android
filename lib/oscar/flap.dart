@@ -74,6 +74,10 @@ class FlapConnection {
         onError: (Object e) => _finish('socket error: $e'),
         onDone: () => _finish('server closed the connection'),
         cancelOnError: true);
+    // A write to a socket the server already reset fails on this future, not on add().
+    // Handle it here, or it escapes as an uncaught error (seen when a server turns away
+    // too many quick sign-ons); the read side reports the drop.
+    _socket.done.then<void>((_) {}, onError: (Object e) => _finish('socket error: $e'));
   }
 
   static Future<FlapConnection> connect(String host, int port,
