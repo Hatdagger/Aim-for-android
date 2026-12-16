@@ -305,6 +305,11 @@ class AppSettings extends ChangeNotifier {
   /// Show the Qwen menu in this buddy's IM window: true / false, or null to
   /// decide by itself (screen name has "qwen" in it, or it talks like the bridge).
   bool? qwenMenuFor(String sn) => _p.getBool('qwen:${normalizeSn(sn)}');
+
+  /// Show the Downloads button (Download Buddy) in this buddy's IM window; null = not known yet.
+  bool? downloadBuddyFor(String sn) => _p.getBool('dlbuddy:${normalizeSn(sn)}');
+  void setDownloadBuddyFor(String sn, bool? v) =>
+      v == null ? _remove('dlbuddy:${normalizeSn(sn)}') : _set('dlbuddy:${normalizeSn(sn)}', v);
   void setQwenMenuFor(String sn, bool? v) =>
       v == null ? _remove('qwen:${normalizeSn(sn)}') : _set('qwen:${normalizeSn(sn)}', v);
 

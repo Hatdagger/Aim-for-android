@@ -21,6 +21,7 @@ import 'history.dart';
 import 'icons.dart';
 import 'input_mode.dart';
 import 'platform_bridge.dart';
+import 'download_buddy.dart';
 import 'qwen_commands.dart';
 import 'settings.dart';
 import 'sounds.dart';
@@ -340,6 +341,12 @@ class AppState extends ChangeNotifier {
   }
 
   void _onIncoming(IncomingMessage m) {
+    if (!m.autoResponse && isDownloadAppReply(m.text)) {
+      // The Download Buddy answering the Downloads screen: not for the chat.
+      if (settings.downloadBuddyFor(m.from) == null) settings.setDownloadBuddyFor(m.from, true);
+      _downloadReplies.add((normalizeSn(m.from), m.text));
+      return;
+    }
     final (fg, bg) = aimHtmlColors(m.html);
     _addIncoming(m.from, ChatLine(m.from, m.text, m.time, mine: false, auto: m.autoResponse, fg: fg, bg: bg));
   }
@@ -881,6 +888,7 @@ class AppState extends ChangeNotifier {
     if (sn != null) conversationFor(sn).unread = 0;
     notifyListeners();
     if (sn != null) unawaited(_checkQwenProfile(sn));
+    if (sn != null) unawaited(_checkDownloadProfile(sn));
   }
 
   final _qwenChecked = <String>{};
@@ -1074,6 +1082,41 @@ class AppState extends ChangeNotifier {
       }
     }
     notifyListeners();
+  }
+
+  // --------------------------------------------------------------- Download Buddy
+
+  final _downloadReplies = StreamController<(String, String)>.broadcast();
+
+  /// The Download Buddy's machine answers (normalized screen name, text);
+  /// they're kept out of the chat.
+  Stream<(String, String)> get downloadReplies => _downloadReplies.stream;
+
+  /// Show the Downloads button in this buddy's IM window.
+  bool isDownloadBuddy(String sn) => settings.downloadBuddyFor(sn) ?? false;
+
+  /// Sends a command without showing it in the chat (the Downloads screen's "/app ..." questions).
+  void sendHidden(String to, String text) {
+    final c = client;
+    if (c == null || text.trim().isEmpty) return;
+    c.send(to, text.trim());
+  }
+
+  final _downloadChecked = <String>{};
+
+  /// The buddy's profile says "Download Buddy": give its IM window the Downloads button.
+  Future<void> _checkDownloadProfile(String sn) async {
+    final key = normalizeSn(sn);
+    if (settings.downloadBuddyFor(sn) != null || !_downloadChecked.add(key)) return;
+    try {
+      final p = await profileOf(sn);
+      if (settings.downloadBuddyFor(sn) == null && looksLikeDownloadBuddyProfile(htmlToText(p.profileHtml ?? ''))) {
+        settings.setDownloadBuddyFor(sn, true);
+        notifyListeners();
+      }
+    } catch (_) {
+      _downloadChecked.remove(key);
+    }
   }
 
   int get totalUnread =>

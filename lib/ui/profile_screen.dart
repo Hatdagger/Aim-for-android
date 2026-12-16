@@ -172,6 +172,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
           setState(() {});
         },
       ),
+      RetroCheckbox(
+        value: app.isDownloadBuddy(widget.screenName),
+        label: 'This buddy is a Download Buddy (show the Downloads button in our IM window)',
+        onChanged: (v) {
+          app.settings.setDownloadBuddyFor(widget.screenName, v);
+          setState(() {});
+        },
+      ),
       const SizedBox(height: 8),
       Align(
         alignment: Alignment.centerRight,
