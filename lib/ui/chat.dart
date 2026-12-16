@@ -16,6 +16,7 @@ import '../oscar/client.dart';
 import 'direct_connect_ui.dart';
 import 'file_transfer_ui.dart';
 import 'profile_screen.dart';
+import 'downloads_screen.dart';
 import 'qwen_menu.dart';
 import 'retro.dart';
 import 'color_picker.dart';
@@ -354,6 +355,8 @@ class _ChatPaneState extends State<ChatPane> {
       icon(Icons.person_add_alt_1, 'Add Buddy', signedOn && !buddy ? () => _addBuddy(name) : null),
       if (app.isQwenBuddy(widget.screenName))
         icon(Icons.smart_toy_outlined, 'Qwen commands', _openQwenMenu),
+      if (app.isDownloadBuddy(widget.screenName))
+        icon(Icons.download_for_offline_outlined, 'Downloads', _openDownloads),
       icon(Icons.attach_file, 'Send File', signedOn ? _sendFiles : null),
       icon(Icons.info_outline, 'Get Info', () => Navigator.of(context)
           .push(MaterialPageRoute(builder: (_) => ProfileScreen(screenName: widget.screenName)))),
@@ -374,6 +377,8 @@ class _ChatPaneState extends State<ChatPane> {
           signedOn ? () => _block(name, !blocked) : null),
       _barButton(Icons.person_add_alt_1, 'Add Buddy', signedOn && !buddy ? () => _addBuddy(name) : null),
       if (app.isQwenBuddy(widget.screenName)) _barButton(Icons.smart_toy_outlined, 'Qwen', _openQwenMenu),
+      if (app.isDownloadBuddy(widget.screenName))
+        _barButton(Icons.download_for_offline_outlined, 'Downloads', _openDownloads),
       _barButton(Icons.attach_file, 'Send File', signedOn ? _sendFiles : null),
       _barButton(Icons.info_outline, 'Get Info', () => Navigator.of(context)
           .push(MaterialPageRoute(builder: (_) => ProfileScreen(screenName: widget.screenName)))),
@@ -425,6 +430,9 @@ class _ChatPaneState extends State<ChatPane> {
           child: Icon(icon, size: 15),
         ),
       );
+
+  /// The Download Buddy's queue as a screen (only for Download Buddies).
+  Future<void> _openDownloads() => DownloadsScreen.open(context, _app, widget.screenName);
 
   /// Qwen's commands as buttons and pickers (only for Qwen buddies).
   Future<void> _openQwenMenu() async {
