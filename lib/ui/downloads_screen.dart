@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../app/app_state.dart';
 import '../app/download_buddy.dart';
 import '../oscar/bytes.dart';
+import 'file_transfer_ui.dart';
 import 'retro.dart';
 import 'retro_text_field.dart';
 
@@ -19,6 +20,9 @@ abstract class DownloadLink {
 
   /// The buddy's machine answers, as (normalized screen name, text).
   Stream<(String, String)> get replies;
+
+  /// Lets the user pick a file and sends it to the buddy (Send File). Returns its name, or null.
+  Future<String?> pickAndSendFile(BuildContext context, String screenName);
 }
 
 class AppDownloadLink implements DownloadLink {
@@ -32,6 +36,13 @@ class AppDownloadLink implements DownloadLink {
   void sendHidden(String sn, String text) => app.sendHidden(sn, text);
   @override
   Stream<(String, String)> get replies => app.downloadReplies;
+  @override
+  Future<String?> pickAndSendFile(BuildContext context, String sn) async {
+    final files = await pickFilesToSend(context, displayName(sn));
+    if (files == null) return null;
+    unawaited(app.sendFiles(sn, files));
+    return files.first.$2;
+  }
 }
 
 /// The Download Buddy's queue as a screen: progress, add links, and buttons
@@ -236,6 +247,7 @@ class DownloadsScreenState extends State<DownloadsScreen> {
       if (s != null && s.disc.isNotEmpty) Text('Disc: ${s.disc}', style: const TextStyle(fontSize: 12)),
       if (s != null && s.outside.isNotEmpty)
         SelectableText('Jellyfin away from home: ${s.outside}', style: const TextStyle(fontSize: 12)),
+      if (s != null && s.owner && s.update.known) _updateBox(s.update),
       if (note.isNotEmpty)
         Container(
           margin: const EdgeInsets.only(top: 4),
@@ -245,6 +257,77 @@ class DownloadsScreenState extends State<DownloadsScreen> {
         ),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: lines);
+  }
+
+  /// Updating the buddy itself: send the new zip from the phone, then Install.
+  Widget _updateBox(DlUpdate u) {
+    if (u.installing.isNotEmpty) {
+      return Container(
+        margin: const EdgeInsets.only(top: 4),
+        padding: const EdgeInsets.all(6),
+        color: const Color(0xFFE1ECFF),
+        child: Text('Installing Download Buddy ${u.installing}. It restarts by itself in a few minutes; '
+            'downloads carry on afterwards.', style: const TextStyle(fontSize: 13)),
+      );
+    }
+    if (u.ready.isNotEmpty) {
+      return Container(
+        margin: const EdgeInsets.only(top: 4),
+        padding: const EdgeInsets.all(6),
+        color: const Color(0xFFE1ECFF),
+        child: Row(children: [
+          Expanded(
+            child: Text('Download Buddy ${u.ready} is ready (it\'s on ${u.version}).',
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+          ),
+          _smallButton('Install', () => run('update now'), isDefault: true),
+        ]),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Wrap(spacing: 4, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        Text('Download Buddy ${u.version}', style: const TextStyle(fontSize: 12)),
+        _smallButton('Send update…', sendUpdate),
+        if (u.back.isNotEmpty) _smallButton('Go back to ${u.back}', () => goBack(u.back)),
+      ]),
+    );
+  }
+
+  Future<void> sendUpdate() async {
+    final ok = await showRetroDialog<bool>(context,
+        title: 'Update Download Buddy',
+        builder: (ctx) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Padding(
+                  padding: EdgeInsets.all(8),
+                  child: Text('Pick the new DownloadBuddy zip (for example DownloadBuddy-1.4.0.zip). It goes to the '
+                      'PC by Send File, then an Install button shows up here.')),
+              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                RetroButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+                const SizedBox(width: 6),
+                RetroButton(isDefault: true, onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Pick zip')),
+              ]),
+            ]));
+    if (ok != true || !mounted) return;
+    final name = await widget.link.pickAndSendFile(context, widget.screenName);
+    if (name == null || !mounted) return;
+    setState(() => note = 'Sending $name to $_name…');
+  }
+
+  Future<void> goBack(String version) async {
+    final yes = await showRetroDialog<bool>(context,
+        title: 'Go back',
+        builder: (ctx) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Text('Go back to Download Buddy $version? It restarts by itself.')),
+              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                RetroButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('No')),
+                const SizedBox(width: 6),
+                RetroButton(isDefault: true, onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Go back')),
+              ]),
+            ]));
+    if (yes == true && mounted) run('update back');
   }
 
   Widget _addRow() {

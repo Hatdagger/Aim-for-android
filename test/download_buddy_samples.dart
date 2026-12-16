@@ -19,3 +19,13 @@ const snapshotHtml = <String>[
   '<HTML><BODY BGCOLOR="#ffffff"><FONT LANG="0">DLBuddyApp downloads 5/6 ":false},{"id":19,"title":"Filler 9 word word word word word word word word word word word word ","state":"waiting","progress":0,"speed":"","eta":"","where":"","from":"Surreal64","error":"","tries":0,"stuck":false},{"id":20,"title":"Filler 10 word word word word word word word word word word word word ","state":"waiting","progress":0,"speed":"","eta":"","where":"","from":"Surreal64","error":"","tries":0,"stuck":false},{"id":21,"title":"Filler 11 word word word word word word word word word word word word ","state":"waiting","progress":0,"speed":"","eta":"","where":"","from":"Surreal64","error":"","tries":0,"stuck":false}],"more":0,"outside":"https://mymovies.duckdns.org","disc":"","drop":"D:</FONT></BODY></HTML>',
   '<HTML><BODY BGCOLOR="#ffffff"><FONT LANG="0">DLBuddyApp downloads 6/6 \\\\Media\\\\Drop"}</FONT></BODY></HTML>',
 ];
+// Generated from dlbuddy/buddy.py app_parts(): snapshots with the buddy's update info (1.3.0).
+const updateReadyParts = <String>[
+  'DLBuddyApp downloads 1/1 {"api":1,"owner":true,"paused":false,"counts":{},"jobs":[],"more":0,"outside":"","disc":"","drop":"","update":{"version":"1.3.0","ready":"1.4.0","installing":"","back":""}}',
+];
+const updateIdleParts = <String>[
+  'DLBuddyApp downloads 1/1 {"api":1,"owner":true,"paused":false,"counts":{},"jobs":[],"more":0,"outside":"","disc":"","drop":"","update":{"version":"1.3.0","ready":"","installing":"","back":"1.2.0"}}',
+];
+const updateInstallingParts = <String>[
+  'DLBuddyApp downloads 1/1 {"api":1,"owner":true,"paused":false,"counts":{},"jobs":[],"more":0,"outside":"","disc":"","drop":"","update":{"version":"1.3.0","ready":"1.4.0","installing":"1.4.0","back":""}}',
+];

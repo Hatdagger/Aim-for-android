@@ -120,6 +120,24 @@ class DlJob {
   }
 }
 
+/// The buddy's own version, and an update it has been sent (owners only; empty from an older buddy).
+class DlUpdate {
+  final String version;
+  final String ready; // a newer version waiting to be installed
+  final String installing; // being built right now
+  final String back; // the previous version it can go back to
+  const DlUpdate({this.version = '', this.ready = '', this.installing = '', this.back = ''});
+
+  factory DlUpdate.fromJson(Map? j) => DlUpdate(
+        version: '${j?['version'] ?? ''}',
+        ready: '${j?['ready'] ?? ''}',
+        installing: '${j?['installing'] ?? ''}',
+        back: '${j?['back'] ?? ''}',
+      );
+
+  bool get known => version.isNotEmpty;
+}
+
 class DlSnapshot {
   final bool owner;
   final bool paused;
@@ -129,6 +147,7 @@ class DlSnapshot {
   final String outside;
   final String disc;
   final String drop;
+  final DlUpdate update;
   const DlSnapshot(
       {this.owner = false,
       this.paused = false,
@@ -137,7 +156,8 @@ class DlSnapshot {
       this.more = 0,
       this.outside = '',
       this.disc = '',
-      this.drop = ''});
+      this.drop = '',
+      this.update = const DlUpdate()});
 
   factory DlSnapshot.fromJson(Map<String, dynamic> j) => DlSnapshot(
         owner: j['owner'] == true,
@@ -150,9 +170,10 @@ class DlSnapshot {
         outside: '${j['outside'] ?? ''}',
         disc: '${j['disc'] ?? ''}',
         drop: '${j['drop'] ?? ''}',
+        update: DlUpdate.fromJson(j['update'] as Map?),
       );
 
-  bool get busy => jobs.any((j) => j.state == 'downloading' || (j.state == 'waiting' && !paused));
+  bool get busy => update.installing.isNotEmpty || jobs.any((j) => j.state == 'downloading' || (j.state == 'waiting' && !paused));
 
   String get summary {
     int c(String k) => counts[k] ?? 0;
