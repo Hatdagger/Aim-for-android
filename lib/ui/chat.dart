@@ -52,6 +52,12 @@ class _ChatPaneState extends State<ChatPane> {
   /// restarting the app cleared.
   int _redraw = 0;
 
+  /// The keyboard's height last time we looked, and a short wait so the
+  /// message area is rebuilt once the keyboard has finished moving. Some
+  /// phones painted a gray film over the messages while typing.
+  double _keyboard = -1;
+  Timer? _keyboardSettle;
+
   @override
   void initState() {
     super.initState();
@@ -60,6 +66,17 @@ class _ChatPaneState extends State<ChatPane> {
     _mode.pushHandler(_onPad);
     _life = AppLifecycleListener(onResume: _repaintMessages);
     WidgetsBinding.instance.addPostFrameCallback((_) => _app.openConversation(widget.screenName));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final kb = MediaQuery.viewInsetsOf(context).bottom;
+    if (_keyboard >= 0 && kb != _keyboard) {
+      _keyboardSettle?.cancel();
+      _keyboardSettle = Timer(const Duration(milliseconds: 350), _repaintMessages);
+    }
+    _keyboard = kb;
   }
 
   /// Rebuilds the message area, keeping where you were scrolled to.
@@ -92,6 +109,7 @@ class _ChatPaneState extends State<ChatPane> {
     if (_app.openChat == normalizeSn(widget.screenName)) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _app.openConversation(null));
     }
+    _keyboardSettle?.cancel();
     _input.dispose();
     _scroll.dispose();
     super.dispose();
