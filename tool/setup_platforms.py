@@ -68,6 +68,12 @@ def patch_android():
             '        </service>\n'
         )
         man = man.replace('    </application>', service + '    </application>', 1)
+    if 'EnableImpeller' not in man:
+        # Draw with Skia/OpenGL instead of Impeller: on some phones Impeller left
+        # a gray film over the chat while the keyboard was up.
+        impeller = ('        <meta-data android:name="io.flutter.embedding.android.EnableImpeller"\n'
+                    '            android:value="false"/>\n')
+        man = man.replace('    </application>', impeller + '    </application>', 1)
     if 'android:scheme="aim"' not in man:
         link_filter = (
             '            <intent-filter>\n'
